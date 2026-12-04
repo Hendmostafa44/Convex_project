@@ -1,0 +1,4 @@
+model,hessian_min_eigenvalue,hessian_max_eigenvalue,curvature_from_hessian,midpoint_convexity_violations_of_20000,worst_violation,objective_convex,feasible_set_convex_polyhedron
+Original Convex,0.0,0.0,affine (H = 0: convex and concave),0,0.0,True,True
+Non-Convex,-0.6430441124795674,-0.15506060696433083,concave (H negative semidefinite),20000,0.12866100153700444,False,True
+Restored Convex,0.0,0.0,affine (H = 0: convex and concave),0,0.0,True,True

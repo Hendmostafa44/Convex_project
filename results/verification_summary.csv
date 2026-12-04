@@ -1,0 +1,18 @@
+group,check,value
+envelope,gap_nonnegative_on_grid,True
+envelope,gap_zero_at_both_endpoints,True
+envelope,gap_equals_closed_form_max_abs_err,1.3530843112619095e-15
+envelope,max_gap_equals_closed_form_max_abs_err,2.09321449062827e-12
+envelope,h_second_differences_max_abs,2.6645352591003757e-15
+envelope,g_second_differences_max,-2.0402962652710244e-09
+envelope,hull_lower_boundary_vs_secant_max_abs_dev,8.881784197001252e-16
+envelope,hull_lower_boundary_is_chord_all_hours,True
+envelope,secant_slopes_positive,True
+envelope,symbolic_identity_sympy,
+common_minimiser,H1_lower_bounds_feasible,True
+common_minimiser,H1_slack_kWh,2.4135564012075683
+common_minimiser,H2_prices_positive,True
+common_minimiser,H2_secant_slopes_positive,True
+common_minimiser,strictly_worse_than_L_at_every_sampled_feasible_point,"{'Original Convex': True, 'Non-Convex': True, 'Restored Convex': True}"
+common_minimiser,LP_original_equals_L_max_abs_dev,1.449025344157917e-10
+common_minimiser,LP_restored_equals_L_max_abs_dev,1.1101908281574424e-10
