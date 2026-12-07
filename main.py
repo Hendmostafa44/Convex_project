@@ -1,55 +1,57 @@
-"""Run the complete Energy Consumption Optimization pipeline with one command:
-
-    python main.py                  # models + checks + figures + tables"""
-from __future__ import annotations
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from src import config, solver_backend as sb
-from src.data_processing.preprocessing import load_model_data, rebuild_from_raw
-from src.original_convex.original_model import solve_original
-from src.non_convex.non_convex_model import solve_non_convex
-from src.restored_convex.restored_model import solve_restored
-from src.convexity_analysis.convexity_proof import run_convexity_analysis, verification_table
-from src.convexity_analysis.dcp_rules import engine_dcp_status
-from src import results_io
+# main.py -- بيشغّل المشروع كله:  python main.py
+import numpy as np
+import pandas as pd
+import cvxpy as cp
+from src.common import RESULTS, p, c
+from src.data_processing import data_check
+from src.original_convex import original_model
+from src.convexity_analysis import convexity_check
+from src.non_convex import non_convex_model
+from src.restored_convex import restored_model
 from src.visualization import plots, convex_hull
 
+print("CVXPY", cp.__version__)
 
-def run() -> dict:
-    print(f"CVXPY available: {sb.HAS_CVXPY}" + (f" (v{sb.CVXPY_VERSION})" if sb.HAS_CVXPY else
-          "  -> LP stages use the SciPy/HiGHS fallback; DCP status will be reported as NOT RUN"))
-    data = load_model_data()
-    print(f"[1] data validated: {len(data.hourly):,} hourly rows, 24-h profile, E_daily = {data.daily_limit:.4f} kWh")
-    raw = rebuild_from_raw()
-    print(f"    Person 1 pipeline re-run on raw UCI file: {raw['status']} ({raw['detail']})")
+# 0) فحص الداتا (من الـ notebooks)
+data_check.check()
 
-    results = {"original": solve_original(data),
-               "non_convex": solve_non_convex(data),
-               "restored": solve_restored(data)}
-    for r in results.values():
-        print(f"[2-4] {r.label:16s} objective={r.objective_value:.6f}  tariff cost={r.tariff_cost:.6f}  "
-              f"sum x={r.total_consumption:.4f}  status={r.status}  DCP(cvxpy)={r.dcp_cvxpy}")
+# 1) النماذج التلاتة
+x_o, v_o, dcp_o, st_o = original_model.solve()
+non_convex_model.save_modified_data()
+x_n, v_n, dcp_n = non_convex_model.analyze()
+x_r, v_r, dcp_r, st_r = restored_model.solve()
+restored_model.save_restored_data(x_r)
+restored_model.compare_objectives(v_r)
 
-    convexity = run_convexity_analysis(data)
-    verification = verification_table(data)
-    eng = engine_dcp_status(data)
-    print("      independent DCP-rule engine (NOT CVXPY): " + ", ".join(f"{k}={v['dcp']}" for k, v in eng.items()))
-    tables = results_io.save_all(data, results, convexity, verification)
-    print("[5-6] saved results/optimization_results.csv, hourly_results.csv, convexity_checks.csv, verification_summary.csv")
+results = {
+    "Original":   {"x": x_o, "objective": v_o, "dcp": dcp_o, "status": st_o},
+    "Non-convex": {"x": x_n, "objective": v_n, "dcp": dcp_n, "status": "analytical (not solved by CVXPY)"},
+    "Restored":   {"x": x_r, "objective": v_r, "dcp": dcp_r, "status": st_r},
+}
+for r in results.values():
+    r["tariff_cost"] = float(np.dot(p, r["x"]))        # التكلفة الفعلية sum(p*x)
+    r["consumption"] = float(np.sum(r["x"]))
 
-    fig_paths = plots.generate_all(data, results)
-    hull_info = convex_hull.generate_all(data)
-    print(f"[7-8] wrote {len(fig_paths)} result figures + {len(hull_info['figures'])} hull figures to {config.FIGURES_DIR}")
-    print(f"      hull vs secant max deviation = {hull_info['max_abs_deviation_hull_vs_secant']:.2e}")
+# جدول النتيجة (notebook Person 2 - cell 11)
+print(pd.DataFrame({"hour": range(24), "price": p, "original_consumption": c, "optimized_consumption": x_o}))
 
-    return {"data": data, "results": results, "convexity": convexity, "tables": tables, "hull": hull_info,
-            "verification": verification}
+# 2) تحليل الـ convexity (Hessian)
+curvature = convexity_check.check()
 
+# 3) جدول النتائج
+table = pd.DataFrame([{"model": n, "objective": round(r["objective"], 6), "tariff_cost": round(r["tariff_cost"], 6),
+                       "total_consumption": round(r["consumption"], 6), "is_dcp": r["dcp"], "status": r["status"]}
+                      for n, r in results.items()])
+table["curvature (Hessian)"] = list(curvature.values())
+table.to_csv(RESULTS / "results.csv", index=False)
+pd.DataFrame({"hour": range(24), "price": p, "baseline": c, "original": x_o, "non_convex": x_n, "restored": x_r}
+             ).to_csv(RESULTS / "hourly_results.csv", index=False)
+print(table.to_string(index=False))
 
-if __name__ == "__main__":
-    run()
+# 4) الرسومات  (1-5 مطابقة لـ notebooks Person 2/4 ، 6-7 و 13 لـ notebook Person 5 ، والباقي إضافات للمقارنة)
+plots.original_vs_optimized(x_o); plots.price_by_hour()
+plots.consumption_vs_modified_cost(); plots.sqrt_function(); plots.concavity_demo()
+plots.function_vs_secant(); plots.restored_consumption(x_r)
+plots.cost_vs_consumption(); plots.recovered_function(); plots.hourly_comparison(x_o, x_n, x_r); plots.cost_comparison(results)
+convex_hull.dataset_hull(); convex_hull.hull_hour_vs_consumption(); convex_hull.envelope_hull()
+print("saved results/ (csv + 14 figures)")

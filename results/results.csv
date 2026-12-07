@@ -1,0 +1,4 @@
+model,objective,tariff_cost,total_consumption,is_dcp,status,curvature (Hessian)
+Original,41.933598,41.933598,23.557768,True,optimal,خطية (affine): convex و concave
+Non-convex,39.467028,41.933598,23.557768,False,analytical (not solved by CVXPY),concave
+Restored,39.467028,41.933598,23.557768,True,optimal,خطية (affine): convex و concave
